@@ -1,0 +1,57 @@
+name: test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Installs spakona from its public repository until 0.1.0 is on PyPI. After the release, change the
+# fallback to 'spakona==0.1.0'. The repository variable SPAKONA_PACKAGE overrides it either way.
+env:
+  SPAKONA_PACKAGE: ${{ vars.SPAKONA_PACKAGE || 'git+https://github.com/getspakona/spakona@8da548e' }}
+  BASELINE_SPEC: https://raw.githubusercontent.com/stripe/openapi/v1610/openapi/spec3.sdk.json
+  LATEST_SPEC: https://raw.githubusercontent.com/stripe/openapi/v1620/openapi/spec3.sdk.json
+
+jobs:
+  stripe-basil:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: broken
+            expected: "2"
+          - case: fixed
+            expected: "0"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Prepare fixture (${{ matrix.case }})
+        shell: bash
+        run: |
+          mkdir -p test/fixture/src
+          cp "test/${{ matrix.case }}.ts" test/fixture/src/billing.ts
+          python3 -m venv "$RUNNER_TEMP/baseline-venv"
+          "$RUNNER_TEMP/baseline-venv/bin/pip" install --quiet "$SPAKONA_PACKAGE"
+          "$RUNNER_TEMP/baseline-venv/bin/spakona" baseline --repo test/fixture --name stripe \
+            --provider stripe --spec "$BASELINE_SPEC"
+
+      - name: Run the action
+        id: spakona
+        continue-on-error: true
+        uses: ./
+        with:
+          baseline: stripe
+          latest: ${{ env.LATEST_SPEC }}
+          working-directory: test/fixture
+          package: ${{ env.SPAKONA_PACKAGE }}
+
+      - name: Expect exit code ${{ matrix.expected }}
+        shell: bash
+        env:
+          GOT: ${{ steps.spakona.outputs.exit-code }}
+          WANT: ${{ matrix.expected }}
+          REPORT: ${{ steps.spakona.outputs.report-json }}
+        run: |
+          echo "exit code: $GOT (want $WANT)"
+          test "$GOT" = "$WANT"
+          test -s "$REPORT"

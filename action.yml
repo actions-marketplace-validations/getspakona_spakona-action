@@ -1,0 +1,92 @@
+name: spakona check
+description: See which of your TypeScript calls a provider's OpenAPI change hits, and fail the job on a breaking match.
+author: Varun Khanna
+branding:
+  icon: git-pull-request
+  color: orange
+
+inputs:
+  baseline:
+    description: Name of the baseline saved with `spakona baseline` (the file .spakona/baselines/NAME.json).
+    required: true
+  latest:
+    description: OpenAPI file path or https:// URL to compare against. Default is the provider's latest_spec_url, pulled fresh.
+    required: false
+    default: ""
+  provider:
+    description: Provider id whose latest_spec_url to pull. Default is the one saved with the baseline.
+    required: false
+    default: ""
+  fail-on-match:
+    description: Fail the job (exit 2) when a supported breaking change matches a call site.
+    required: false
+    default: "true"
+  offline:
+    description: Use the last pulled copy of the latest spec (committed under .spakona/cache) instead of the network.
+    required: false
+    default: "false"
+  working-directory:
+    description: Repository root to scan.
+    required: false
+    default: "."
+  args:
+    description: Extra arguments for `spakona check`, e.g. "--fail-on-deprecation --fail-on-nested".
+    required: false
+    default: ""
+  summary:
+    description: Write the report to the job summary.
+    required: false
+    default: "true"
+  version:
+    description: spakona version to install from PyPI.
+    required: false
+    default: "0.1.0"
+  package:
+    description: Advanced. A pip requirement to install instead of spakona==VERSION, e.g. a wheel URL or git+https:// URL.
+    required: false
+    default: ""
+  python-version:
+    description: Python version for spakona (3.11 or newer).
+    required: false
+    default: "3.12"
+
+outputs:
+  exit-code:
+    description: "spakona's exit code: 0 no failing finding, 1 input or source error, 2 a failing finding."
+    value: ${{ steps.check.outputs.exit-code }}
+  report-json:
+    description: Path to the full JSON report.
+    value: ${{ steps.check.outputs.report-json }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+      id: python
+
+    - name: Install spakona
+      shell: bash
+      env:
+        SPAKONA_PYTHON: ${{ steps.python.outputs.python-path }}
+        SPAKONA_VERSION: ${{ inputs.version }}
+        SPAKONA_PACKAGE: ${{ inputs.package }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/install.sh"
+
+    - name: spakona check
+      id: check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SPAKONA_BASELINE: ${{ inputs.baseline }}
+        SPAKONA_LATEST: ${{ inputs.latest }}
+        SPAKONA_PROVIDER: ${{ inputs.provider }}
+        SPAKONA_FAIL_ON_MATCH: ${{ inputs.fail-on-match }}
+        SPAKONA_OFFLINE: ${{ inputs.offline }}
+        SPAKONA_ARGS: ${{ inputs.args }}
+        SPAKONA_SUMMARY: ${{ inputs.summary }}
+        SPAKONA_WORKDIR: ${{ inputs.working-directory }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/check.sh"
