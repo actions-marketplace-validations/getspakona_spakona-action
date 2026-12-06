@@ -7,7 +7,7 @@ on:
 # Installs spakona from its public repository until 0.1.0 is on PyPI. After the release, change the
 # fallback to 'spakona==0.1.0'. The repository variable SPAKONA_PACKAGE overrides it either way.
 env:
-  SPAKONA_PACKAGE: ${{ vars.SPAKONA_PACKAGE || 'git+https://github.com/getspakona/spakona@8da548e' }}
+  SPAKONA_PACKAGE: ${{ vars.SPAKONA_PACKAGE || 'spakona==0.1.0' }}
   BASELINE_SPEC: https://raw.githubusercontent.com/stripe/openapi/v1610/openapi/spec3.sdk.json
   LATEST_SPEC: https://raw.githubusercontent.com/stripe/openapi/v1620/openapi/spec3.sdk.json
 
